@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>낭독원 선생님 사이트 v7</title>
+<title>낭독원 선생님 사이트 v8</title>
 <style>
 :root{--navy:#1B3A6B;--red:#C63A26;--ink:#1F2430;--mid:#3E4759;--line:#D5DCE8;--bg:#F5F1EA;--green:#2C7A4B;--gold:#B7791F}
 *{box-sizing:border-box}
@@ -253,7 +253,15 @@ function pbKey(){var v=document.getElementById('pbsel').value;if(v===''){alert('
 function paperAdd(){var k=pbKey();if(!k)return;var s=document.getElementById('pbscore').value.trim(),dt=document.getElementById('pbdate').value;
   if(s===''||isNaN(Number(s))||Number(s)<0||Number(s)>100){alert('점수를 0~100으로 넣어 주세요. (10문항 중 7개 = 70)');return;}
   if(!confirm(SEL+' · 「'+k.title+'」 ('+(isRev(k.series)?'개정판':'원래판')+')\n'+dt+' · '+s+'점으로 넣을까요?'))return;
-  jsonp('tRecAdd',q({name:SEL,series:k.series,title:k.title,score:s,date:dt})).then(function(d){if(d&&d.ok){alert('✅ 넣었어요.');load();}else alert((d&&d.error)||'안 됐어요.');}).catch(function(){alert('인터넷 연결을 확인해 주세요.');});}
+  jsonp('tRecAdd',q({name:SEL,series:k.series,title:k.title,score:s,date:dt})).then(function(d){if(d&&d.ok){alert('✅ 넣었어요.');load();}else if(d&&d.dup)dupFix(d.dup,k,s);else alert((d&&d.error)||'안 됐어요.');}).catch(function(){alert('인터넷 연결을 확인해 주세요.');});}
+/* v8: 「이미 기록 있음」 — 14일 표에 안 보이는 옛 기록도 그 자리에서 바꾸기 (서버 v54) */
+function dupFix(x,k,s){
+  var msg='이미 기록이 있어요.\n\n'+SEL+' · 「'+x.title+'」\n'+(isRev(x.series)?'📗 개정판':'📘 원래판')+' ('+x.series+')\n'+x.period+(x.date?' · '+x.date:'')+' · '+(x.score===null||x.score===''?'점수 없음':x.score+'점')+'\n\n';
+  var ser=x.series!==k.series;
+  msg+=ser?'이 기록을 「'+(isRev(k.series)?'개정판':'원래판')+'」 '+s+'점으로 바꿀까요?':'이 기록을 '+s+'점으로 바꿀까요?';
+  if(!confirm(msg+'\n(바꾸기 전에 자동으로 백업해요)'))return;
+  jsonp('tRecFix',q(ser?{op:'series',period:x.period,name:SEL,title:x.title,series:k.series,score:s}:{op:'score',period:x.period,name:SEL,title:x.title,score:s})).then(function(d){if(d&&d.ok){alert('✅ 바꿨어요.');load();}else alert((d&&d.error)||'안 됐어요.');}).catch(function(){alert('인터넷 연결을 확인해 주세요.');});
+}
 function wordPass(){var k=pbKey();if(!k)return;
   if(!confirm(SEL+' · 「'+k.title+'」\n단어 테스트 통과로 처리할까요? (종이로 단어 시험을 본 경우)'))return;
   jsonp('tWordPass',q({name:SEL,series:k.series,title:k.title})).then(function(d){if(d&&d.ok){alert(d.added?'✅ 통과 처리했어요. 아이가 다시 로그인하면 열려요.':'이미 통과한 책이에요.');load();}else alert((d&&d.error)||'안 됐어요.');}).catch(function(){alert('인터넷 연결을 확인해 주세요.');});}
