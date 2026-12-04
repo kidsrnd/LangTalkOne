@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>낭독원 선생님 사이트 v9</title>
+<title>낭독원 선생님 사이트 v10</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Lora:wght@500&family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -46,7 +46,8 @@ input,select{font-size:16px;padding:8px 10px;border:1.5px solid var(--line);bord
 .mono{font-family:Consolas,monospace;letter-spacing:2px;font-size:17px}
 audio,video{max-width:260px;height:36px}video{height:auto}
 @media(max-width:700px){th{position:static}table{font-size:14px}}
-/* v9: 순위표 · 상장 · 답지 */
+/* v9: 순위표 · 상장 */
+table.rk{width:auto;min-width:min(100%,720px)}table.rk th,table.rk td{padding:7px 18px}table.rk th.num{text-align:right}
 header nav a{color:#fff;font-size:16px;font-weight:700;padding:8px 12px;text-decoration:none}
 .scroll{overflow-x:auto;padding-bottom:6px}
 .aans{display:inline-block;min-width:54px;margin:2px 4px 2px 0;padding:3px 8px;border-radius:8px;background:#EEF2F8;font-weight:800;color:var(--navy);font-size:15px}
@@ -105,7 +106,6 @@ header nav a{color:#fff;font-size:16px;font-weight:700;padding:8px 12px;text-dec
     <button data-t="check" onclick="tab('check')">✅ 확인할 일 <span id="ckN"></span></button>
     <button data-t="rank" onclick="tab('rank')">🏆 순위표</button>
     <button data-t="cert" onclick="tab('cert')">🎖️ 상장</button>
-    <button data-t="ans" onclick="tab('ans')">📚 답지·해석</button>
     <button data-t="pins" onclick="tab('pins')">학생 관리</button>
     <a href="./" target="_blank" rel="noopener" title="아이들이 쓰는 사이트를 새 창으로 열어요">👀 아이 화면</a>
   </nav>
@@ -151,7 +151,7 @@ function modeTxt(n){var p=D.pins.filter(function(x){return x.name===n;})[0]||{},
   return p.mode==='퀴즈'?'퀴즈 (선생님 지정)':p.mode==='스토리맵'?'스토리맵 (선생님 지정)':p.mode==='단어'?'단어·표현 (선생님 지정)':(!D.tiers?'퀴즈':t<w?'단어·표현 ('+w+'권 전)':t<f?'스토리맵 ('+f+'권 전)':'퀴즈');}   /* v5: 단계 스위치가 꺼져 있으면 모두 퀴즈 */
 function render(){
   document.getElementById('stamp').textContent=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+' 기준';
-  ({today:rToday,student:rStudent,keys:rKeys,media:rMedia,pins:rPins,battle:rBattle,check:rCheck,vt:rVt,rank:rRank,cert:rCert,ans:rAns})[TAB]();
+  ({today:rToday,student:rStudent,keys:rKeys,media:rMedia,pins:rPins,battle:rBattle,check:rCheck,vt:rVt,rank:rRank,cert:rCert})[TAB]();
   var n=(D.ort||[]).filter(function(r){return r[6]==='확인 중';}).length+(D.bugs||[]).filter(function(r){return r[5]==='확인 중';}).length;
   document.getElementById('ckN').textContent=n?'('+n+')':'';
 }
@@ -395,8 +395,9 @@ function calc(period){
     var k=nm+'\u0001'+tkey(r.title),prev=best[k];if(!prev){best[k]=r;order.push(k);return;}if(!hasSc(prev)&&hasSc(r))best[k]=r;});
   var stu={},unk={};
   order.forEach(function(k){var r=best[k],nm=String(r.name).trim(),li=lvOf(r.series,r.title);if(li<0){unk[r.series||r.title]=1;return;}
-    var s=stu[nm]||(stu[nm]={name:nm,books:0,pts:0,sum:0,n:0,zero:0,top:-1});s.books++;if(li>s.top)s.top=li;
-    if(FLAT[li])s.pts+=W[li];else if(hasSc(r)){var sc=Number(r.score);s.sum+=sc;s.n++;if(sc>=60)s.pts+=W[li]*(sc/100);else s.zero++;}});
+    var s=stu[nm]||(stu[nm]={name:nm,books:0,all:0,pts:0,sum:0,n:0,zero:0,top:-1});s.all++;if(li>s.top)s.top=li;
+    /* v10: 60점 이상이어야 1권으로 센다 (Eggs 단계는 점수 없이 인정, 점수 없는 책은 안 셈) */
+    if(FLAT[li]){s.pts+=W[li];s.books++;}else if(hasSc(r)){var sc=Number(r.score);s.sum+=sc;s.n++;if(sc>=60){s.pts+=W[li]*(sc/100);s.books++;}else s.zero++;}});
   var L=Object.keys(stu).map(function(n){var s=stu[n];s.pts=Math.round(s.pts*10)/10;s.avg=s.n?Math.round(s.sum/s.n):null;return s;});
   L.unk=Object.keys(unk);return L;
 }
@@ -407,15 +408,15 @@ function perSel(){var ps=periods();if(!RP||ps.indexOf(RP)<0)RP=ps[0]||'';
   return '<select onchange="RP=this.value;render()">'+ps.map(function(p){return '<option'+(p===RP?' selected':'')+'>'+esc(p)+'</option>';}).join('')+'</select>';}
 function rRank(){
   if(!need60())return;
-  var sel=perSel(),all=calc(RP),P=ranked(all,'pts').map(function(x){return {n:x.name,r:x._r,b:x.books,p:x.pts,a:x.avg,z:x.zero,t:x.top};}),B=ranked(all,'books').map(function(x){return {n:x.name,r:x._r,b:x.books,p:x.pts};});
-  var h='<div class="card"><div class="row"><b>🏆 순위표</b>'+sel+'<span class="hint" style="margin:0">학생 '+all.length+'명 · 같은 책은 한 번만 세요 · 60점 미만은 포인트 0</span></div>';
+  var sel=perSel(),all=calc(RP),P=ranked(all,'pts').map(function(x){return {n:x.name,r:x._r,b:x.books,al:x.all,p:x.pts,a:x.avg,z:x.zero,t:x.top};}),B=ranked(all,'books').map(function(x){return {n:x.name,r:x._r,b:x.books,al:x.all,p:x.pts};});
+  var h='<div class="card"><div class="row"><b>🏆 순위표</b>'+sel+'<span class="hint" style="margin:0">학생 '+all.length+'명 · 같은 책은 한 번만 세요 · 60점 이상이어야 1권 · 60점 미만은 포인트도 0</span></div>';
   h+='<div class="hint">선생님 화면에는 전체 순위가 보여요. 아이들 화면과 게시판에는 3등까지만 나갑니다. 최근 60일 기록으로 계산해서, 지난달 초 기록이 60일보다 오래됐으면 조금 모자랄 수 있어요.</div>';
   h+='<details><summary>레벨별 포인트 (책 한 권 100점 기준)</summary><div style="margin-top:6px">'+LVN.map(function(n,i){return '<span class="chip">'+n+' '+W[i]+'</span>';}).join('')+'</div></details></div>';
   if(!all.length){document.getElementById('main').innerHTML=h+'<div class="card"><div class="hint">이 달 기록이 없어요.</div></div>';return;}
-  h+='<div class="card"><h2>포인트 순위</h2><table><tr><th>순위</th><th>학생</th><th>포인트</th><th>권수</th><th>평균 점수</th><th>60점 미만</th><th>가장 높은 레벨</th></tr>'+P.map(function(x){
-    return '<tr><td class="num">'+x.r+'</td><td><a href="#" onclick="SEL=\''+esc(x.n)+'\';tab(\'student\');return false"><b>'+esc(x.n)+'</b></a></td><td class="num s100">'+x.p+'점</td><td class="num">'+x.b+'권</td><td class="num">'+(x.a===null?'-':x.a+'점')+'</td><td class="num'+(x.z?' slow':'')+'">'+(x.z||'')+'</td><td>'+(x.t>=0?LVN[x.t]:'')+'</td></tr>';}).join('')+'</table></div>';
-  h+='<div class="card"><h2>다독 권수 순위</h2><table><tr><th>순위</th><th>학생</th><th>권수</th><th>포인트</th></tr>'+B.map(function(x){
-    return '<tr><td class="num">'+x.r+'</td><td><b>'+esc(x.n)+'</b></td><td class="num s100">'+x.b+'권</td><td class="num">'+x.p+'점</td></tr>';}).join('')+'</table></div>';
+  h+='<div class="card"><h2>포인트 순위</h2><table class="rk"><tr><th class="num">순위</th><th>학생</th><th class="num">포인트</th><th class="num">인정 권수</th><th class="num">낸 책</th><th class="num">평균 점수</th><th class="num">60점 미만</th><th>가장 높은 레벨</th></tr>'+P.map(function(x){
+    return '<tr><td class="num">'+x.r+'</td><td><a href="#" onclick="SEL=\''+esc(x.n)+'\';tab(\'student\');return false"><b>'+esc(x.n)+'</b></a></td><td class="num s100">'+x.p+'점</td><td class="num">'+x.b+'권</td><td class="num" style="font-weight:400">'+x.al+'권</td><td class="num">'+(x.a===null?'-':x.a+'점')+'</td><td class="num'+(x.z?' slow':'')+'">'+(x.z?x.z+'권':'-')+'</td><td>'+(x.t>=0?LVN[x.t]:'')+'</td></tr>';}).join('')+'</table></div>';
+  h+='<div class="card"><h2>다독 권수 순위 (60점 이상으로 읽은 책)</h2><table class="rk"><tr><th class="num">순위</th><th>학생</th><th class="num">인정 권수</th><th class="num">낸 책</th><th class="num">포인트</th></tr>'+B.map(function(x){
+    return '<tr><td class="num">'+x.r+'</td><td><b>'+esc(x.n)+'</b></td><td class="num s100">'+x.b+'권</td><td class="num" style="font-weight:400">'+x.al+'권</td><td class="num">'+x.p+'점</td></tr>';}).join('')+'</table></div>';
   if(all.unk.length)h+='<div class="card"><h2>레벨을 못 찾은 책</h2><div class="hint">아래 시리즈는 레벨맵에 없어서 순위에서 빠졌어요. 원장님께 알려 주세요.</div>'+all.unk.map(function(u){return '<span class="chip y">'+esc(u)+'</span>';}).join('')+'</div>';
   document.getElementById('main').innerHTML=h;
 }
@@ -433,11 +434,11 @@ function rCert(){
     var item=function(x,u){return '<div class="p-item r'+x.rank+'"><div class="p-rank">'+x.rank+'</div><div class="p-name" contenteditable="true">'+esc(x.name)+'</div><div class="p-val"><span contenteditable="true">'+x.val+'</span><small>'+u+'</small></div></div>';};
     h+='<div class="card"><h2 class="noprint">게시판 발표용 한 장 (A4 세로)</h2><div class="row noprint"><button class="btn go" onclick="shot(\'poster\',\''+ml.m+'월_다독왕_포인트왕_발표\',this)">이미지로 저장</button></div>';
     h+='<div class="scroll"><div class="poster" id="poster"><div class="p-mark">낭독원 × 리딩오션</div><div class="p-title" contenteditable="true">'+ml.m+'월의 독서왕</div><div class="p-sub" contenteditable="true">'+ml.y+'년 '+ml.m+'월 · 영어 원서 다독</div>';
-    h+='<div class="p-sec"><h3>다독왕</h3><div class="why">한 달 동안 가장 많은 책을 읽었어요</div>'+tb.map(function(x){return item(x,'권');}).join('')+'</div>';
+    h+='<div class="p-sec"><h3>다독왕</h3><div class="why">60점 이상으로 읽은 책이 한 달 동안 가장 많아요</div>'+tb.map(function(x){return item(x,'권');}).join('')+'</div>';
     h+='<div class="p-sec"><h3 class="g">포인트왕</h3><div class="why">어려운 책을 정확하게 읽어 포인트를 가장 많이 모았어요</div>'+tp.map(function(x){return item(x,'점');}).join('')+'</div>';
     h+='<div class="p-foot" contenteditable="true">축하합니다! 다음 달의 주인공은 바로 여러분이에요.</div></div></div></div>';
     var td=new Date(),ds=td.getFullYear()+'년 '+(td.getMonth()+1)+'월 '+td.getDate()+'일',cs=[];
-    tb.filter(function(x){return x.rank<=CTOPN;}).forEach(function(x){cs.push({aw:ml.m+'월 다독왕',r:x.rank,n:x.name,b:'위 학생은 '+ml.y+'년 '+ml.m+'월 한 달 동안 영어 원서 <b>'+x.val+'권</b>을 꾸준히 읽어<br>다른 친구들의 모범이 되었으므로 이 상장을 드립니다.'});});
+    tb.filter(function(x){return x.rank<=CTOPN;}).forEach(function(x){cs.push({aw:ml.m+'월 다독왕',r:x.rank,n:x.name,b:'위 학생은 '+ml.y+'년 '+ml.m+'월 한 달 동안 영어 원서 <b>'+x.val+'권</b>을 꼼꼼히 읽어<br>다른 친구들의 모범이 되었으므로 이 상장을 드립니다.'});});
     tp.filter(function(x){return x.rank<=CTOPN;}).forEach(function(x){cs.push({aw:ml.m+'월 포인트왕',r:x.rank,n:x.name,b:'위 학생은 '+ml.y+'년 '+ml.m+'월 한 달 동안 영어 원서를 정확하게 읽고<br>독서 포인트 <b>'+x.val+'점</b>을 모아 뛰어난 실력을 보였으므로 이 상장을 드립니다.'});});
     h+='<div class="card"><h2 class="noprint">개별 상장 '+cs.length+'장 (A4 가로)</h2>'+cs.map(function(c,i){
       return '<div class="row noprint"><button class="btn go" onclick="shot(\'aw'+i+'\',\'상장_'+esc(c.aw.replace(/\s/g,''))+'_'+esc(c.n)+'\',this)">'+esc(c.n)+' 상장 이미지로 저장</button></div><div class="scroll"><div class="aw" id="aw'+i+'"><div class="a-no" contenteditable="true">제 '+ml.y+'-'+String(ml.m).padStart(2,'0')+'-'+String(i+1).padStart(2,'0')+' 호</div><div class="a-title">상장</div><div class="a-award" contenteditable="true">'+esc(c.aw)+(c.r>1?' '+c.r+'등':'')+'</div><div class="a-name"><span contenteditable="true">'+esc(c.n)+'</span></div><div class="a-body" contenteditable="true">'+c.b+'</div><div class="a-date" contenteditable="true">'+ds+'</div><div class="a-sign" contenteditable="true">낭독원 원장</div></div></div>';}).join('')+'</div>';
@@ -480,37 +481,6 @@ function certShow(name,cnt){
       cv.scrollIntoView({behavior:'smooth',block:'center'});
     });
   }).catch(function(){box.innerHTML='<div class="msg err">상장 그림을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>';});
-}
-/* ---------- 📚 답지·해석 ---------- */
-var AQ='',CIRC=['모두 정답','①','②','③','④','⑤'];
-var LINKS={dadok:[['답만 있는 답지 (시리즈별)','https://drive.google.com/drive/folders/1BXtHAc8uqS4tl5g-_uU7TUSUyHYV39kl'],['다독 답지 모음 (+수정) — 선생님용','https://drive.google.com/drive/folders/11nY4Hq2FKu8fKrxLEYU8HYt5khfj3_p1'],['한글 번역본 퀴즈북 모음 (해석)','https://drive.google.com/drive/folders/1_jfqVzkFZHsKuSRt67Szs7N4CzWehrLd'],['퀴즈북 2026 수정완료','https://drive.google.com/drive/folders/1HGxhUbK8jDD0OjQcCs4h_cIga-Wu423N']],
- jeong:[['Holes 지도서 (답·해석) L0-1 v2','https://drive.google.com/file/d/1vyfG2xnJeyVL9JQl9XjYSrEEdbHb81P0/view'],['Holes 폴더 (단어장·워크북)','https://drive.google.com/drive/folders/1mM21fnSrgi2K3iQA4UqK8oMxrLp6k5k1'],['The Giver 지도서 (답·해석) L0-1 v1','https://drive.google.com/file/d/1X1f6Ty5KzekELlwXqwLHdugD6JVGptce/view'],['The Giver 폴더','https://drive.google.com/drive/folders/1ow2g-dwzZGfO43ZAllL0xeBYGvnwm0Bo'],['The Lemonade War 지도서 (전체)','https://drive.google.com/file/d/1q71vuNGto5Gpo0iJlRPX9Na5c00eglA_/view'],['The Lemonade War 선생님용 정답지 (전체)','https://drive.google.com/file/d/1P6POD6VVikBabdm5oPKaKCDQT605Dhfb/view'],['The Lemonade War 폴더','https://drive.google.com/drive/folders/1fZbYBh_oKlqbdnOS2TwgKKK1VQ0TvMLF'],['정독 폴더 (예전 자료 전체)','https://drive.google.com/drive/folders/1ZK_r_GPOO9TSoJ7WpWR7h-qGLJaRH-R5']]};
-function lkRow(a){return a.map(function(l){return '<a class="btn lk" href="'+l[1]+'" target="_blank" rel="noopener">📂 '+esc(l[0])+'</a>';}).join('');}
-function rAns(){
-  var h='<div class="card"><h2>📗 다독 퀴즈 정답 보기</h2><div class="hint">책 제목을 두 글자 이상 넣으면 문항별 정답이 나와요. 정답을 고치려면 「정답 · 다시 채점」 탭에서 하세요. 「해석·근거 보기」는 해설 자료가 있는 책만 나와요.</div>';
-  h+='<div class="row"><input id="aq" placeholder="책 제목 찾기 (예: Moving Day, Splat)" value="'+esc(AQ)+'" oninput="AQ=this.value;aList()" style="flex:1;min-width:220px"></div><div id="alist"></div></div>';
-  h+='<div class="card"><h2>📂 다독 답지 · 해석 파일 (드라이브)</h2><div class="hint">학원 구글 계정으로 로그인된 컴퓨터에서 열려요.</div>'+lkRow(LINKS.dadok)+'</div>';
-  h+='<div class="card"><h2>📕 정독 답지 · 해석 (지도서)</h2><div class="hint">지도서에 정답과 해석이 함께 있어요. 학원 구글 계정으로 로그인된 컴퓨터에서 열려요.</div>'+lkRow(LINKS.jeong)+'</div>';
-  document.getElementById('main').innerHTML=h;aList();
-}
-function aList(){
-  var qq=AQ.trim().toLowerCase(),el=document.getElementById('alist');if(!el)return;
-  if(qq.length<2){el.innerHTML='<div class="hint">두 글자 이상 넣어 주세요. (정답이 들어 있는 책 '+D.keys.length+'권)</div>';return;}
-  var ks=D.keys.map(function(k,i){k._i=i;return k;}).filter(function(k){return (k.title+' '+k.series).toLowerCase().indexOf(qq)>=0;}).slice(0,30);
-  el.innerHTML=ks.length?ks.map(function(k){var a=String(k.answers||'').split('');
-    return '<div class="exq"><h4>'+esc(k.title)+' <small style="color:var(--mid);font-weight:400">'+esc(k.series)+'</small> '+edChip(k.series)+'</h4>'+a.map(function(c,i){return '<span class="aans">'+(i+1)+'번<b>'+(CIRC[Number(c)]||esc(c))+'</b></span>';}).join('')+
-      ' <button class="btn" onclick="exShow('+k._i+',this)">해석·근거 보기</button><div id="ex'+k._i+'"></div></div>';}).join(''):'<div class="hint">찾는 책이 없어요.</div>';
-}
-function exShow(i,btn){
-  var k=D.keys[i],el=document.getElementById('ex'+i);btn.disabled=true;el.innerHTML='<div class="hint">⏳ 불러오는 중…</div>';
-  jsonp('tExplain',q({book:ek(k.title)})).then(function(d){btn.disabled=false;
-    if(!d||!d.ok){el.innerHTML='<div class="hint">'+(d&&d.error==='bad token'?'해석·근거를 여기서 보려면 서버를 v55로 바꿔야 해요. (원장님께 말씀해 주세요) 그 전에는 아래 드라이브 파일을 열어 주세요.':esc((d&&d.error)||'불러오지 못했어요.'))+'</div>';return;}
-    var b=(d.books||{})[ek(k.title)];if(!b||!b.q){el.innerHTML='<div class="hint">이 책은 아직 해석·근거 자료가 없어요. 아래 드라이브 파일을 열어 주세요.</div>';return;}
-    el.innerHTML=Object.keys(b.q).sort(function(x,y){return x-y;}).map(function(n){var e=b.q[n],ok=(e.evko||[]).filter(function(v){return v.ok;})[0];
-      return '<div class="exq"><h4>'+n+'번 · 정답 '+(CIRC[e.ans]||esc(e.ans))+'</h4>'+(e.qko?'<div class="ko">문제 뜻: '+esc(e.qko)+'</div>':'')+
-        (e.opts||[]).map(function(o,j){return '<div'+(j+1===e.ans?' style="font-weight:800;color:var(--green)"':'')+'>'+CIRC[j+1]+' '+esc(o.en)+' <span class="ko">'+esc(o.ko||'')+'</span></div>';}).join('')+
-        (e.ev?'<div class="ev"><b>근거 문장</b> '+esc(e.ev)+(ok?'<div class="ko">해석: '+esc(ok.t)+'</div>':'')+'</div>':'')+(e.why?'<div class="ko">'+esc(e.why)+'</div>':'')+'</div>';}).join('');
-  }).catch(function(){btn.disabled=false;el.innerHTML='<div class="hint">인터넷 연결을 확인해 주세요.</div>';});
 }
 try{var s=sessionStorage.getItem('ttk');if(s){document.getElementById('pw').value=s;doLogin();}}catch(e){}
 </script>

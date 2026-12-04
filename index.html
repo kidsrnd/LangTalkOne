@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <meta name="google" content="notranslate">
-<title>낭독원 원서 사이트 v33</title>
+<title>낭독원 원서 사이트 v34</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Lora:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -897,7 +897,24 @@ function OL(o,k){k=k||CUR.key;return /2026\s*개정/.test(k&&k.series||'')?['','
 function edTag(k){return isRev(k.series)?'<span class="edtag new">📗 2026 개정판 ①②③④</span>':'<span class="edtag old">📘 원래 퀴즈북 A·B·C·D</span>';}
 function edTwin(k){var t=eKey(k.title),r=isRev(k.series);for(var i=0;i<KEYS.length;i++)if(eKey(KEYS[i].title)===t&&isRev(KEYS[i].series)!==r)return i;return -1;}
 function edSwitch(i){CUR.ver=isRev(KEYS[i].series)?'new':'old';pickBook(i);}
-function pickBook(idx){
+/* v34: 🎙️ 실시간 통역!을 안 한 책이 남아 있으면 다음 책 채점이 안 열림 (GATE_FROM 날짜부터 생긴 것만 · 마이크가 안 되는 기기는 그날 하루 통과 · 서버가 답이 없으면 통과) */
+var GATE_FROM='2026-12-05',LGT=0;
+function liveSkipKey(){var d=new Date();return 'lvskip_'+CUR.name+'_'+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function liveGate(cb){
+  if(Date.now()-LGT<120000||lsGet(liveSkipKey(),0)){cb();return;}
+  lockOn(true);var done=false,pass=function(){if(done)return;done=true;lockOn(false);cb();};
+  setTimeout(pass,8000);
+  jsonp('liveList','&name='+encodeURIComponent(CUR.name)+'&pin='+CUR.pin).then(function(d){
+    if(done)return;
+    var L=((d&&d.ok&&d.list)||[]).filter(function(b){return String(b.day)>=GATE_FROM;});
+    if(!L.length){LGT=Date.now();pass();return;}
+    done=true;lockOn(false);
+    alert('🎙️ 「실시간 통역!」을 먼저 해야 다음 책이 열려요. 남은 책: '+L.map(function(b){return b.title;}).join(', '));
+    go('live');
+  }).catch(pass);
+}
+function pickBook(idx){liveGate(function(){pickBook0(idx);});}
+function pickBook0(idx){
   CUR.key=KEYS[idx];CUR.answers=new Array(CUR.key.count).fill(0);
   document.getElementById('quizTitle').textContent='📖 '+CUR.key.title+' ('+CUR.key.count+'문항)';
   var h='';
@@ -1085,7 +1102,7 @@ function fixNext(){
 var FIX={list:[],pos:0,locked:false};
 function startFix(){
   if(!CUR.key||!CUR.wrong||!CUR.wrong.length)return;
-  FIX={list:CUR.wrong.slice(),pos:0,locked:false,miss:0};
+  var pc34=CUR.key.count?Math.round((CUR.key.count-CUR.wrong.length)/CUR.key.count*100):100;FIX={list:CUR.wrong.slice(),pos:0,locked:false,miss:0,recN:0,recMax:pc34<70?4:1};   /* v34 */
   /* v10: 해설은 서버(드라이브 파일)에서 이 책 것만 받아 옴 — 실패하면 explain.json(내장)으로 */
   var k=eKey(CUR.key.title),go=function(){renderFix();show(6);};
   CUR.qt=null;
@@ -1170,7 +1187,7 @@ function renderAudio(){
 
 /* v11: 고치기 낭독 — 문제를 소리 내어 읽고 정답 문장을 읽어 녹음 → 서버 recSave (드라이브 + [낭독녹음] 탭) */
 var REC={mr:null,chunks:[],blob:null,mime:'',timer:null,stream:null};
-function readStep(q){
+function readStep(q){ if((FIX.recN||0)>=(FIX.recMax||1)){fixNext();return;}FIX.recN=(FIX.recN||0)+1;   /* v34: 낭독 녹음은 정해진 문제 수까지만 */
   var e=getExp(q),ans=Number(String(CUR.key.answers).charAt(q-1));
   var opt=e&&e.opts&&e.opts[ans-1]?e.opts[ans-1].en:'';
   var h='<div class="fixq">'+q+'번 · 소리 내어 읽기 🎤</div><div class="rdbox">';
@@ -1243,7 +1260,7 @@ function liveOpen(i){
   document.getElementById('lvArea').innerHTML='<div class="hint">⏳ 문장을 준비하는 중… (처음 한 번은 10초쯤)</div>';lvMsg('');
   jsonp('liveData','&name='+encodeURIComponent(CUR.name)+'&pin='+CUR.pin+'&series='+encodeURIComponent(LV.b.series)+'&title='+encodeURIComponent(LV.b.title)+'&wrong='+LV.b.wrong.join(','))
     .then(function(d){
-      if(!d||!d.ok){document.getElementById('lvArea').innerHTML='';lvMsg((d&&d.error)||'준비하지 못했어요.','fixno');return;}
+      if(!d||!d.ok){document.getElementById('lvArea').innerHTML='';lsSet(liveSkipKey(),1);lvMsg(((d&&d.error)||'준비하지 못했어요.')+' (오늘은 통역 없이도 다음 책이 열려요)','fixno');return;}
       LV.d=d;if(typeof d.video==='boolean')CUR.video=d.video;lvStep(1);
     }).catch(function(){lvMsg('인터넷 연결을 확인해 주세요.','fixno');});
 }
@@ -1313,7 +1330,7 @@ function lvRecToggle(){
     };
     LV.rec.start();b.classList.add('on');b.textContent='⏹ 다 말했어요';document.getElementById('lvRes').innerHTML='';lvMsg('말하는 중… 다 말하면 ⏹를 눌러요 (최대 40초)');
     LV.timer=setTimeout(function(){if(LV.rec&&LV.rec.state==='recording')LV.rec.stop();},40000);
-  }).catch(function(){lvMsg((vid?'카메라나 ':'')+'마이크를 쓸 수 없어요. 선생님께 말해 주세요.','fixno');});
+  }).catch(function(){lsSet(liveSkipKey(),1);lvMsg((vid?'카메라나 ':'')+'마이크를 쓸 수 없어요. 선생님께 말해 주세요. (오늘은 통역 없이도 다음 책이 열려요)','fixno');});
 }
 function lvSend(){
   if(!LV.blob||!LV.blob.size)return;
