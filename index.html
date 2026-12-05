@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <meta name="google" content="notranslate">
-<title>낭독원 원서 사이트 v34</title>
+<title>낭독원 원서 사이트 v35</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Lora:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -892,9 +892,12 @@ function renderBooks(){
   }).join('')||'<div class="hint">'+(KEYS.length?'이 판에는 맞는 책이 없어요 — 다른 판을 골라보세요.':'아직 등록된 정답지가 없어요.')+'</div>';
 }
 /* v12: 선지 표기 — 현행 퀴즈북은 A·B·C·D, 2026 개정판은 ①②③④ (서버·정답지는 그대로 숫자) */
-function OL(o,k){k=k||CUR.key;return /2026\s*개정/.test(k&&k.series||'')?['','①','②','③','④'][o]:['','A','B','C','D'][o];}
+function OL(o,k){k=k||CUR.key;return /2026\s*개정/.test(k&&k.series||'')||NOPT(k)===5?['','①','②','③','④','⑤'][o]:['','A','B','C','D','E'][o];}
+/* v35: 보기 5개 책 — 서버가 opts:5 로 알려 주거나(서버 v56) 시리즈 이름에 「5지」가 있으면 ⑤ 버튼까지 */
+function NOPT(k){k=k||CUR.key;return k&&(Number(k.opts)===5||/5지/.test(k.series||''))?5:4;}
+function OLS(k){return NOPT(k)===5?'①②③④⑤':(isRev(k&&k.series)?'①②③④':'A·B·C·D');}
 /* v25: 같은 제목이 원래판·개정판 둘 다 있어서 헷갈리지 않게 — 목록·채점 화면에 판을 크게 표시하고, 다른 판으로 바로 바꿀 수 있게 */
-function edTag(k){return isRev(k.series)?'<span class="edtag new">📗 2026 개정판 ①②③④</span>':'<span class="edtag old">📘 원래 퀴즈북 A·B·C·D</span>';}
+function edTag(k){return isRev(k.series)||NOPT(k)===5?'<span class="edtag new">📗 2026 개정판 '+OLS(k)+'</span>':'<span class="edtag old">📘 원래 퀴즈북 A·B·C·D</span>';}
 function edTwin(k){var t=eKey(k.title),r=isRev(k.series);for(var i=0;i<KEYS.length;i++)if(eKey(KEYS[i].title)===t&&isRev(KEYS[i].series)!==r)return i;return -1;}
 function edSwitch(i){CUR.ver=isRev(KEYS[i].series)?'new':'old';pickBook(i);}
 /* v34: 🎙️ 실시간 통역!을 안 한 책이 남아 있으면 다음 책 채점이 안 열림 (GATE_FROM 날짜부터 생긴 것만 · 마이크가 안 되는 기기는 그날 하루 통과 · 서버가 답이 없으면 통과) */
@@ -920,17 +923,17 @@ function pickBook0(idx){
   var h='';
   for(var i=1;i<=CUR.key.count;i++){
     h+='<div class="qrow"><div class="qnum">'+i+'번</div><div class="opts">';
-    for(var o=1;o<=4;o++)h+='<button class="opt" id="q'+i+'o'+o+'" onclick="pick('+i+','+o+')">'+OL(o)+'</button>';
+    for(var o=1;o<=NOPT();o++)h+='<button class="opt" id="q'+i+'o'+o+'" onclick="pick('+i+','+o+')">'+OL(o)+'</button>';
     h+='</div></div>';
   }
   var rv=isRev(CUR.key.series),tw=edTwin(CUR.key);
-  h='<div class="edbar '+(rv?'new':'old')+'"><b>'+(rv?'📗 2026 개정판':'📘 원래 퀴즈북')+'</b> — 퀴즈북 보기가 <b>'+(rv?'①②③④':'A·B·C·D')+'</b> 맞나요? 그대로 눌러요.'
+  h='<div class="edbar '+(rv?'new':'old')+'"><b>'+(rv?'📗 2026 개정판':'📘 원래 퀴즈북')+'</b> — 퀴즈북 보기가 <b>'+OLS(CUR.key)+'</b> 맞나요? 그대로 눌러요.'
     +(tw>=0?'<br><small>이 책은 판이 두 가지예요. 내 퀴즈북 보기가 '+(rv?'A·B·C·D':'①②③④')+'라면 → <button class="edsw" onclick="edSwitch('+tw+')">'+(rv?'📘 원래 퀴즈북으로 바꾸기':'📗 2026 개정판으로 바꾸기')+'</button></small>':'')+'</div>'+h;
   document.getElementById('qArea').innerHTML=h;updProg();show(4);
 }
 function pick(q,o){
   CUR.answers[q-1]=o;
-  for(var i=1;i<=4;i++)document.getElementById('q'+q+'o'+i).className='opt'+(i===o?' sel':'');
+  for(var i=1;i<=NOPT();i++)document.getElementById('q'+q+'o'+i).className='opt'+(i===o?' sel':'');
   updProg();
 }
 function updProg(){
@@ -1023,7 +1026,7 @@ function chunkHtml(t){return esc(t).split(' / ').join('<i>/</i>');}
 var S2={e:null,q:0,locked:false};
 function stage2(q){
   var e=getExp(q);S2={e:e,q:q,locked:false};
-  var circ=['',OL(1),OL(2),OL(3),OL(4)];
+  var circ=['',OL(1),OL(2),OL(3),OL(4),OL(5)];
   var h='<div class="s2box">';
   h+='<div class="s2h">① 문제를 영어 순서 그대로 읽어 봐요</div><div class="chunks">'+chunkHtml(e.qko)+'</div>';
   h+='<div class="s2h">② 선지도 영어 순서 그대로</div>';
@@ -1130,7 +1133,7 @@ function renderFix(){
     h+='<button class="qtbtn" id="qtBtn" onclick="qtPlay('+q+')">🔊 성우 선생님이 읽어 줘요</button></div>';
   }
   h+='<div class="opts">';
-  for(var o=1;o<=4;o++)h+='<button class="opt" id="fx'+o+'" onclick="fixPick('+o+')">'+OL(o)+'</button>';
+  for(var o=1;o<=NOPT();o++)h+='<button class="opt" id="fx'+o+'" onclick="fixPick('+o+')">'+OL(o)+'</button>';
   h+='</div>';
   document.getElementById('fixArea').innerHTML=h;
   if(t)setTimeout(function(){qtPlay(q);},400);
